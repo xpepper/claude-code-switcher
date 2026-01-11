@@ -4,7 +4,7 @@ Quick CLI tool to switch between Anthropic Pro and z.ai fallback modes.
 
 ## Setup
 
-1. Edit `config/zai.json` and replace `YOUR_ZAI_API_KEY_HERE` with your actual z.ai API key
+1. Copy `config/zai.json.example` to `config/zai.json` and replace `paste-your-zai-api-key-here` with your actual z.ai API key
 2. Run `./install.sh` to install the switcher to `~/bin/claude-switch`
 3. Restart Claude Code after switching modes
 
