@@ -1,5 +1,8 @@
 #!/bin/bash
 
+# Change to tests directory to ensure consistent paths
+cd "$(dirname "$0")"
+
 # Test: detect_current_mode should identify anthropic mode
 test_detect_anthropic_mode() {
     # Setup: create temporary settings without env
@@ -58,29 +61,43 @@ EOF
 
 # Test: switch_mode should fail on invalid JSON
 test_invalid_json_rejection() {
-    # Setup: create invalid JSON config in the actual config directory
-    local config_dir="../config"
-    local invalid_config="$config_dir/invalid-test.json"
+    # Setup: create a temp directory structure that mimics ~/.claude/
     local test_dir=$(mktemp -d)
-    local settings="$test_dir/settings.json"
+    local claude_dir="$test_dir/.claude"
+    mkdir -p "$claude_dir"
 
-    # Create invalid JSON file
-    echo "{ invalid json" > "$invalid_config"
-    echo '{"test": true}' > "$settings"
+    local settings="$claude_dir/settings.json"
+    local anthropic_config="$claude_dir/settings-anthropic.json"
+    local zai_config="$claude_dir/settings-zai.json"
 
-    # Execute (should fail gracefully, but currently succeeds)
+    # Create valid settings and valid zai config
+    echo '{"permissions": {"allow": ["Bash"]}}' > "$settings"
+    echo '{"env": {"ANTHROPIC_BASE_URL": "https://api.z.ai/api/anthropic"}}' > "$zai_config"
+
+    # Create INVALID anthropic config
+    echo "{ invalid json" > "$anthropic_config"
+
+    # Execute (should fail gracefully due to invalid JSON)
     output=$(
-        CLAUDE_DIR="$test_dir" \
+        CLAUDE_DIR="$claude_dir" \
         SETTINGS_FILE="$settings" \
-        bash -c "source ../bin/claude-switch && switch_mode invalid-test" 2>&1
+        ANTHROPIC_CONFIG="$anthropic_config" \
+        ZAI_CONFIG="$zai_config" \
+        bash -c "source ../bin/claude-switch && switch_mode anthropic" 2>&1
     )
     exit_code=$?
 
-    # Currently this will succeed (exit 0) because there's no JSON validation
-    # After we add validation, this should fail (exit != 0)
+    # Should fail (exit != 0) because JSON validation exists
     if [ $exit_code -eq 0 ]; then
-        echo "FAIL (TDD): Currently allows invalid JSON - needs implementation"
-        rm -f "$invalid_config"
+        echo "FAIL: Invalid JSON was accepted (should have been rejected)"
+        rm -rf "$test_dir"
+        exit 1
+    fi
+
+    # Verify error message mentions invalid JSON
+    if ! echo "$output" | grep -q "Invalid JSON"; then
+        echo "FAIL: Error message doesn't mention invalid JSON"
+        echo "Output: $output"
         rm -rf "$test_dir"
         exit 1
     fi
@@ -88,55 +105,74 @@ test_invalid_json_rejection() {
     echo "PASS: Invalid JSON rejected"
 
     # Cleanup
-    rm -f "$invalid_config"
     rm -rf "$test_dir"
 }
 
 # Test: switch_mode should create backup
 test_backup_creation() {
-    # Setup
-    local config_dir="../config"
-    local test_config="$config_dir/backup-test.json"
-    local claude_dir="$HOME/.claude"
+    # Setup: create a temp directory structure that mimics ~/.claude/
+    local test_dir=$(mktemp -d)
+    local claude_dir="$test_dir/.claude"
+    mkdir -p "$claude_dir"
+
     local settings="$claude_dir/settings.json"
+    local anthropic_config="$claude_dir/settings-anthropic.json"
+    local zai_config="$claude_dir/settings-zai.json"
     local backup="$claude_dir/settings.json.backup"
 
-    # Backup current settings if they exist
-    if [ -f "$settings" ]; then
-        cp "$settings" "$settings.test-backup"
+    # Create test settings and configs
+    echo '{"permissions": {"allow": ["Bash"]}, "original": true}' > "$settings"
+    echo '{"permissions": {"allow": ["Bash"]}, "anthropic": true}' > "$anthropic_config"
+    echo '{"env": {"ANTHROPIC_BASE_URL": "https://api.z.ai/api/anthropic"}, "zai": true}' > "$zai_config"
+
+    # Execute: switch to anthropic mode
+    output=$(
+        CLAUDE_DIR="$claude_dir" \
+        SETTINGS_FILE="$settings" \
+        ANTHROPIC_CONFIG="$anthropic_config" \
+        ZAI_CONFIG="$zai_config" \
+        bash -c "source ../bin/claude-switch && switch_mode anthropic" 2>&1
+    )
+    exit_code=$?
+
+    # Should succeed
+    if [ $exit_code -ne 0 ]; then
+        echo "FAIL: switch_mode failed with exit code $exit_code"
+        echo "Output: $output"
+        rm -rf "$test_dir"
+        exit 1
     fi
-
-    # Create test settings
-    echo '{"test": true}' > "$settings"
-    echo '{"new": true}' > "$test_config"
-
-    # Execute
-    bash -c "source ../bin/claude-switch && switch_mode backup-test" 2>&1
 
     # Assert backup exists
     if [ ! -f "$backup" ]; then
         echo "FAIL: Backup not created at $backup"
-        rm -f "$test_config"
-        rm -f "$backup"
-        [ -f "$settings.test-backup" ] && mv "$settings.test-backup" "$settings"
+        rm -rf "$test_dir"
         exit 1
     fi
 
     # Verify backup contains original content
-    if ! grep -q '"test": true' "$backup"; then
+    if ! grep -q '"original": true' "$backup"; then
         echo "FAIL: Backup doesn't contain original content"
-        rm -f "$test_config"
-        rm -f "$backup"
-        [ -f "$settings.test-backup" ] && mv "$settings.test-backup" "$settings"
+        echo "Expected to find: \"original\": true"
+        echo "Backup contents:"
+        cat "$backup"
+        rm -rf "$test_dir"
         exit 1
     fi
 
-    echo "PASS: Backup created"
+    # Verify settings.json was updated with anthropic config
+    if ! grep -q '"anthropic": true' "$settings"; then
+        echo "FAIL: settings.json not updated with new config"
+        echo "Settings contents:"
+        cat "$settings"
+        rm -rf "$test_dir"
+        exit 1
+    fi
+
+    echo "PASS: Backup created and settings updated"
 
     # Cleanup
-    rm -f "$test_config"
-    rm -f "$backup"
-    [ -f "$settings.test-backup" ] && mv "$settings.test-backup" "$settings"
+    rm -rf "$test_dir"
 }
 
 # Run tests

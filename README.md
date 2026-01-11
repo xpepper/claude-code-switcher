@@ -4,28 +4,42 @@ Quick CLI tool to switch between Anthropic Pro and z.ai fallback modes.
 
 ## Setup
 
-1. Copy `config/zai.json.example` to `config/zai.json` and replace `paste-your-zai-api-key-here` with your actual z.ai API key
-2. Run `./install.sh` to install the switcher to `~/bin/claude-switch`
-3. Restart Claude Code after switching modes
+1. Run `./install.sh` to install the switcher to `~/bin/claude-switch`
+2. The tool will create config files in `~/.claude/` on first use:
+   - `~/.claude/settings-anthropic.json` - Anthropic Pro mode (no env overrides)
+   - `~/.claude/settings-zai.json` - z.ai fallback mode (with your API key)
+3. Edit `~/.claude/settings-zai.json` and add your z.ai API key if needed
+4. Restart Claude Code after switching modes
 
 ## Usage
 
-\`\`\`bash
+```bash
 claude-switch anthropic  # Switch to Anthropic Pro mode
 claude-switch zai        # Switch to z.ai fallback mode
 claude-switch status     # Show current mode
-\`\`\`
+```
+
+## How It Works
+
+The tool switches between two configuration files in your `~/.claude/` directory:
+
+- **Anthropic Pro mode**: Uses Anthropic's official API with no custom overrides
+- **z.ai fallback mode**: Routes through z.ai's API endpoint when you hit rate limits
+
+When you switch modes:
+1. Your current config is backed up to `~/.claude/settings.json.backup`
+2. The selected mode's config is copied to `~/.claude/settings.json`
+3. Restart Claude Code to apply the changes
 
 ## Security Note
 
-**Never commit `config/zai.json`** - it contains your API key!
-
-Use `config/zai.json.example` as a template. Your actual `zai.json` is gitignored.
+The `~/.claude/settings-zai.json` file contains your API key and lives in your home directory.
+This file is **not** in the project repository and will never be committed to git.
 
 ## Troubleshooting
 
 ### Claude Code won't connect after switching
-- Verify the API key in `config/zai.json` is correct
+- Verify the API key in `~/.claude/settings-zai.json` is correct
 - Check that settings.json was updated: `cat ~/.claude/settings.json`
 - Restart Claude Code completely
 
@@ -35,5 +49,5 @@ Use `config/zai.json.example` as a template. Your actual `zai.json` is gitignore
 - Try full path: `~/bin/claude-switch status`
 
 ### Wrong mode detected
-- Check your settings.json: `cat ~/.claude/settings.json | grep ANTHROPIC`
+- Check your settings: `cat ~/.claude/settings.json | grep ANTHROPIC`
 - Restore from backup if needed: `cp ~/.claude/settings.json.backup ~/.claude/settings.json`

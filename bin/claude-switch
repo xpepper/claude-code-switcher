@@ -3,9 +3,11 @@
 # ABOUTME: Claude Code mode switcher
 # ABOUTME: Switches between Anthropic Pro and z.ai fallback modes
 
-CLAUDE_DIR="$HOME/.claude"
-SETTINGS_FILE="$CLAUDE_DIR/settings.json"
-CONFIG_DIR="$(dirname "$0")/../config"
+# Allow environment variables to override defaults
+: "${CLAUDE_DIR:="$HOME/.claude"}"
+: "${SETTINGS_FILE:="$CLAUDE_DIR/settings.json"}"
+: "${ANTHROPIC_CONFIG:="$CLAUDE_DIR/settings-anthropic.json"}"
+: "${ZAI_CONFIG:="$CLAUDE_DIR/settings-zai.json"}"
 
 detect_current_mode() {
     local settings="$1"
@@ -29,7 +31,17 @@ show_status() {
 
 switch_mode() {
     local target_mode="$1"
-    local source_config="$CONFIG_DIR/${target_mode}.json"
+    local source_config
+
+    # Determine which config file to use
+    if [ "$target_mode" = "anthropic" ]; then
+        source_config="$ANTHROPIC_CONFIG"
+    elif [ "$target_mode" = "zai" ]; then
+        source_config="$ZAI_CONFIG"
+    else
+        echo "Error: Invalid mode: $target_mode"
+        exit 1
+    fi
 
     # Validate source config exists
     if [ ! -f "$source_config" ]; then
