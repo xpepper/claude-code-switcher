@@ -37,6 +37,12 @@ switch_mode() {
         exit 1
     fi
 
+    # Validate JSON syntax
+    if ! python3 -m json.tool "$source_config" > /dev/null 2>&1; then
+        echo "Error: Invalid JSON in $source_config"
+        exit 1
+    fi
+
     # Validate settings.json exists
     if [ ! -f "$SETTINGS_FILE" ]; then
         echo "Error: $SETTINGS_FILE not found"
