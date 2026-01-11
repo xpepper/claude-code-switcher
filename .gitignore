@@ -1,0 +1,9 @@
+# Config files with API keys
+config/zai.json
+
+# Test artifacts
+tests/tmp/
+*.backup
+
+# OS files
+.DS_Store

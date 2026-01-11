@@ -15,3 +15,9 @@ claude-switch anthropic  # Switch to Anthropic Pro mode
 claude-switch zai        # Switch to z.ai fallback mode
 claude-switch status     # Show current mode
 \`\`\`
+
+## Security Note
+
+**Never commit `config/zai.json`** - it contains your API key!
+
+Use `config/zai.json.example` as a template. Your actual `zai.json` is gitignored.
