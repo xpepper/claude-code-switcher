@@ -1,0 +1,72 @@
+#!/bin/bash
+
+# ABOUTME: Claude Code mode switcher
+# ABOUTME: Switches between Anthropic Pro and z.ai fallback modes
+
+CLAUDE_DIR="$HOME/.claude"
+SETTINGS_FILE="$CLAUDE_DIR/settings.json"
+CONFIG_DIR="$(dirname "$0")/../config"
+
+detect_current_mode() {
+    local settings="$1"
+
+    if grep -q '"ANTHROPIC_BASE_URL"' "$settings" 2>/dev/null; then
+        echo "zai"
+    else
+        echo "anthropic"
+    fi
+}
+
+show_status() {
+    if [ ! -f "$SETTINGS_FILE" ]; then
+        echo "Error: $SETTINGS_FILE not found"
+        exit 1
+    fi
+
+    local mode=$(detect_current_mode "$SETTINGS_FILE")
+    echo "Current mode: $mode"
+}
+
+switch_mode() {
+    local target_mode="$1"
+    local source_config="$CONFIG_DIR/${target_mode}.json"
+
+    # Validate source config exists
+    if [ ! -f "$source_config" ]; then
+        echo "Error: Config file not found: $source_config"
+        exit 1
+    fi
+
+    # Validate settings.json exists
+    if [ ! -f "$SETTINGS_FILE" ]; then
+        echo "Error: $SETTINGS_FILE not found"
+        exit 1
+    fi
+
+    # Backup current settings
+    local backup="$CLAUDE_DIR/settings.json.backup"
+    cp "$SETTINGS_FILE" "$backup"
+
+    # Switch configs
+    cp "$source_config" "$SETTINGS_FILE"
+
+    echo "Switched to $target_mode mode"
+    echo "Backup saved to: $backup"
+    echo "Restart Claude Code to apply changes"
+}
+
+# Main CLI - only execute when script is run directly (not sourced)
+if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+    case "${1:-}" in
+        anthropic|zai)
+            switch_mode "$1"
+            ;;
+        status)
+            show_status
+            ;;
+        *)
+            echo "Usage: $0 {anthropic|zai|status}"
+            exit 1
+            ;;
+    esac
+fi
