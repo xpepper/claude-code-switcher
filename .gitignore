@@ -9,4 +9,4 @@ tests/tmp/
 .DS_Store
 
 # Claude Code workspace settings
-.claude/
+.claude/settings.local.json
